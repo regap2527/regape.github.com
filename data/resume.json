@@ -1,0 +1,25 @@
+{
+ "gn_ha": 24437694,
+ "terrestre_ha": 5937190,
+ "marine_ha": 996049,
+ "zm_ha": 9922780,
+ "regions": 8,
+ "prefectures": 40,
+ "communes": 343,
+ "villages": 26364,
+ "zonage_ha": {
+  "zip": 1555027,
+  "tampon": 1431654,
+  "transition": 3937550
+ },
+ "regions_list": [
+  "Boké",
+  "Conakry",
+  "Faranah",
+  "Kankan",
+  "Kindia",
+  "Labé",
+  "Mamou",
+  "N’Zérékoré"
+ ]
+}

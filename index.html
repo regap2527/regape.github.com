@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Tableau de bord du réseau guinéen des aires protégées (OGPNRF) : carte interactive, zonage, indicateurs et graphiques par aire protégée.">
+<link rel="icon" href="logo.png">
+<title>regap</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Public+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: header with logo and three selectors, KPI column left, map centre, detail panel right; stacks on phones. */
+:root{
+  --bg:#e8eee9; --surface:#f8faf6; --surface-2:#e0e9e2; --line:#c3d0c6;
+  --ink:#14284f; --text:#1f2f2a; --muted:#566860;
+  --ocean:#c9e2ec; --neigh:#e7e6d8; --guinea:#f3f4e8; --grid:#b5cdd7; --coast:#7d988e; --prefline:#b9c4b0; --prefon:#d8ecc9;
+  --zm:#2a79b8; --vil:#8a3b12; --rdp:#b42318; --rds:#e8820c; --rdsl:#a85300;
+  --zip:#0e5a2d; --tampon:#21a04a; --transition:#a8dd8c;
+  --m-zip:#0a6c9e; --m-tampon:#1da4d8; --m-transition:#93d5ee;
+  --sel:#e8751a; --focus:#1a5fd0; --accent2:#2f7d52; --accent3:#1da4d8;
+  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --body:"Public Sans","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0d1512; --surface:#141f1a; --surface-2:#1b2a23; --line:#2b3d34;
+    --ink:#cfe0ff; --text:#dbe7e0; --muted:#92a79d;
+    --ocean:#0f2733; --neigh:#1c2420; --guinea:#26312b; --grid:#17384a; --coast:#4c6a5d; --prefline:#3b4d40; --prefon:#2f4a33;
+    --zm:#5aa9e6; --vil:#ffc58a; --rdp:#ff8a7a; --rds:#ffa94d; --rdsl:#ffb866;
+    --zip:#1f8a4b; --tampon:#4fc16f; --transition:#a6e08e;
+    --m-zip:#1e86b8; --m-tampon:#3bb8e6; --m-transition:#9ad8ee;
+    --sel:#ff9a3d; --focus:#6fa3ff; --accent2:#5fc088; --accent3:#3bb8e6; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0d1512; --surface:#141f1a; --surface-2:#1b2a23; --line:#2b3d34;
+  --ink:#cfe0ff; --text:#dbe7e0; --muted:#92a79d;
+  --ocean:#0f2733; --neigh:#1c2420; --guinea:#26312b; --grid:#17384a; --coast:#4c6a5d; --prefline:#3b4d40; --prefon:#2f4a33;
+  --zm:#5aa9e6; --vil:#ffc58a; --rdp:#ff8a7a; --rds:#ffa94d; --rdsl:#ffb866;
+  --zip:#1f8a4b; --tampon:#4fc16f; --transition:#a6e08e;
+  --m-zip:#1e86b8; --m-tampon:#3bb8e6; --m-transition:#9ad8ee;
+  --sel:#ff9a3d; --focus:#6fa3ff; --accent2:#5fc088; --accent3:#3bb8e6; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--text);font-family:var(--body);font-size:14px;line-height:1.45;
+  padding-block:0 24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1560px;margin:0 auto}
+
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding:14px 0;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:14px;min-width:0}
+.logo{width:64px;height:64px;flex:none;border-radius:50%;background:#fff;object-fit:contain;border:1px solid var(--line)}
+.brand h1{margin:0;font:700 clamp(15px,2vw,22px)/1.2 var(--display);color:var(--ink);text-wrap:balance;text-transform:uppercase;letter-spacing:.01em}
+.brand p{margin:3px 0 0;color:var(--muted);font-size:12px;letter-spacing:.05em;text-transform:uppercase}
+.controls{display:flex;flex-wrap:wrap;gap:12px}
+.field{display:flex;flex-direction:column;gap:3px;min-width:0}
+.field label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.field select{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:190px;max-width:100%}
+.field select:disabled{opacity:.55}
+
+.grid{display:grid;grid-template-columns:250px minmax(0,1fr) 380px;gap:16px;margin-top:16px;align-items:start}
+.kpis{display:flex;flex-direction:column;gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.kpi h2{margin:0 0 6px;font:600 11px/1.3 var(--body);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.kpi .big{font:700 30px/1.05 var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
+.kpi .big small{font-size:15px;font-weight:500;margin-left:4px;color:var(--muted)}
+.kpi .sub{margin-top:4px;font:500 20px/1.1 var(--display);color:var(--accent2);font-variant-numeric:tabular-nums}
+.kpi.marine .sub{color:var(--accent3)}
+.minis{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.minis .kpi{padding:12px}
+.minis .big{font-size:26px}
+.src{font-size:11px;color:var(--muted);line-height:1.5;margin:0}
+
+.mapwrap{position:relative;background:var(--ocean);border:1px solid var(--line);border-radius:8px;overflow:hidden;height:clamp(460px,78vh,800px)}
+#map{display:block;width:100%;height:100%;cursor:grab;touch-action:none;user-select:none}
+#map.drag{cursor:grabbing}
+.ocean{fill:var(--ocean)}
+.graticule{stroke:var(--grid);stroke-width:1;fill:none;vector-effect:non-scaling-stroke}
+.neigh{fill:var(--neigh);stroke:var(--coast);stroke-width:1;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.gn{fill:var(--guinea);stroke:none}
+.pf{fill:none;stroke:var(--prefline);stroke-width:.8;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.pf.on{fill:var(--prefon)}
+.pf.cur{stroke:var(--ink);stroke-width:2}
+.gnline{fill:none;stroke:var(--coast);stroke-width:1.6;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.zmline{fill:none;stroke:var(--zm);stroke-width:1.3;stroke-dasharray:6 4;vector-effect:non-scaling-stroke}
+.lbl{font-family:var(--body);fill:var(--muted);pointer-events:none;font-size:calc(11px * var(--u,1))}
+.lbl.country{letter-spacing:.2em;font-size:calc(12px * var(--u,1));opacity:.85}
+.lbl.sea{font-style:italic;letter-spacing:.14em;fill:var(--zm);opacity:.9;font-size:calc(13px * var(--u,1))}
+.lbl.city{fill:var(--text);font-weight:500}
+.dot{fill:var(--text)}
+.ap{cursor:pointer;transition:opacity .25s}
+.ap .zp{stroke:var(--surface);stroke-width:.6;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.zp.z-transition{fill:var(--transition)} .zp.z-tampon{fill:var(--tampon)} .zp.z-zip{fill:var(--zip)}
+.zp.marin.z-transition{fill:var(--m-transition)} .zp.marin.z-tampon{fill:var(--m-tampon)} .zp.marin.z-zip{fill:var(--m-zip)}
+.ap .halo{fill:none;stroke:var(--sel);stroke-width:2.5;vector-effect:non-scaling-stroke;opacity:0;stroke-linejoin:round}
+.ap:hover .halo,.ap:focus-visible .halo{opacity:.55}
+.ap.sel .halo{opacity:1}
+.ap.dim{opacity:.2}
+.ap:focus-visible{outline:none}
+.vil{fill:none;stroke:var(--vil);stroke-width:var(--vw,1.6px);stroke-linecap:round;opacity:.45;vector-effect:non-scaling-stroke;pointer-events:none}
+.rdc,.rd{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none}
+.rdc{stroke:var(--surface);opacity:.8}
+.rdc.rd-p{stroke-width:4.4px}.rdc.rd-s{stroke-width:3.2px}
+.rd.rd-p{stroke:var(--rdp);stroke-width:2.3px}
+.rd.rd-s{stroke:var(--rds);stroke-width:1.4px}
+.rdlbl{font:700 calc(12.5px * var(--u,1)) var(--body);text-anchor:middle;dominant-baseline:central;pointer-events:none;paint-order:stroke;stroke:var(--surface);stroke-width:calc(3.5px * var(--u,1));stroke-linejoin:round;fill:var(--rdp)}
+.rdlbl.rd-s{fill:var(--rdsl)}
+.rdlbl.minor{display:none}
+.zoomed .rdlbl.minor{display:inline}
+.lgl{display:block;height:0!important;width:22px!important}
+.vdot{width:5px;height:5px;border-radius:50%;background:var(--vil);margin:0 4px;display:block}
+.aplbl{font:600 calc(11px * var(--u,1)) var(--body);fill:var(--ink);text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--surface);stroke-width:calc(3px * var(--u,1));stroke-linejoin:round;opacity:0}
+.zoomed .aplbl,.aplbl.show{opacity:1}
+.tools{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-height:calc(100% - 20px);z-index:2}
+.tools button{width:34px;height:34px;border-radius:6px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-size:18px;line-height:1}
+.tools button:hover{background:var(--surface-2)}
+.tools .reset,.tools .layersbtn{width:auto;padding:0 10px;font-size:12px}
+.tools .layersbtn{display:flex;align-items:center;gap:6px}
+.layersbtn .chev{display:inline-block;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}
+.layersbtn[aria-expanded="true"] .chev{transform:rotate(-135deg) translate(-1px,-1px)}
+.layers{width:264px;max-height:min(46vh,420px);overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 4px;box-shadow:0 2px 8px rgb(0 0 0 / .14)}
+.layers h4{margin:2px 8px 4px;font:600 10px/1.3 var(--body);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.lline{display:flex;align-items:center}
+.lline .lrow{flex:1;min-width:0}
+.ltools{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:8px 6px 2px;padding-top:8px;border-top:1px solid var(--line)}
+.tools .ltools button{width:auto;height:auto;font-size:11.5px;line-height:1.2;padding:7px 3px;border-radius:5px;background:var(--surface-2);cursor:pointer;white-space:nowrap}
+.tools .ltools button:hover{background:var(--line)}
+.tools .ltools button[aria-pressed="true"]{border-color:var(--rdp);color:var(--rdp)}
+.tools .lx{width:auto;height:auto;border:0;background:none;color:var(--rdp);font-size:13px;line-height:1;padding:6px 8px;cursor:pointer;border-radius:4px}
+.layers:not(.delmode) .lx{display:none}
+.lmsg{margin:6px 8px 4px;font-size:11.5px;line-height:1.35;color:var(--muted);min-height:1.35em}
+.lmsg.err{color:var(--rdp)}
+.lpw{padding:4px 8px 0;font-size:11.5px}
+.lpw label{display:block;color:var(--muted);margin-bottom:4px}
+.lpw div{display:flex;gap:6px}
+.lpw input{flex:1;min-width:0;padding:5px 8px;border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--text);font:inherit}
+.lpw button{padding:5px 10px;border:1px solid var(--line);border-radius:4px;background:var(--surface-2);color:var(--text);font:inherit;cursor:pointer}
+.lop{display:flex;align-items:center;gap:8px;padding:0 8px 6px 38px;font-size:11px;color:var(--muted)}
+.lop input{flex:1;min-width:0;accent-color:var(--accent2);margin:0}
+.lop output{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+.uly-img{pointer-events:none}
+.uly-pg,.uly-ln,.uly-pt{vector-effect:non-scaling-stroke;pointer-events:none;stroke:var(--uc);stroke-linecap:round;stroke-linejoin:round}
+.uly-pg{fill:none;stroke-width:1.8px}
+.uly-ln{fill:none;stroke-width:2.2px}
+.uly-pt{fill:none;stroke-width:6px}
+.lrow{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:4px;cursor:pointer;font-size:12.5px;line-height:1.25}
+.lrow:hover{background:var(--surface-2)}
+.lrow input{margin:0;flex:none;accent-color:var(--accent2)}
+.lrow .lsw{flex:none;display:inline-flex;align-items:center;min-width:22px;justify-content:center}
+.lrow .lsw i{display:block;width:12px;height:12px}
+.lrow .lname{flex:1;min-width:0}
+.lrow .lcnt{color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:12px;box-shadow:0 2px 8px rgb(0 0 0 / .18);max-width:240px;z-index:3}
+.tip b{display:block;font-family:var(--display);font-size:13px;color:var(--ink)}
+.legend{position:absolute;left:10px;bottom:10px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:11px;display:grid;gap:4px}
+.legend div{display:flex;align-items:center;gap:6px}
+.sw{display:inline-flex}
+.sw i{width:12px;height:12px;display:block}
+.sw i.zmk{border-top:2px dashed var(--zm);height:0;width:22px}
+.msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--muted);background:var(--ocean);z-index:4}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+.panel h2{margin:0;font:700 22px/1.15 var(--display);color:var(--ink);text-wrap:balance}
+.panel h3{margin:18px 0 8px;font:600 11px/1.3 var(--body);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.pill{display:inline-block;margin:0 6px 8px 0;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:600;border:1px solid var(--line);background:var(--surface-2)}
+.pill.t{color:var(--accent2)} .pill.m{color:var(--accent3)}
+.meta{color:var(--muted);font-size:13px;margin:6px 0 0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:1px;margin-top:14px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.stat{background:var(--surface);padding:10px 12px;min-width:0}
+.stat:last-child:nth-child(odd){grid-column:1/-1}
+.stat span{display:block;font-size:11px;color:var(--muted)}
+.stat b{font:700 20px/1.2 var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
+.stat b small{font:500 12px var(--body);color:var(--muted)}
+.stat em{display:block;font-style:normal;font-size:12px;color:var(--accent2);font-variant-numeric:tabular-nums}
+.stat em.m{color:var(--accent3)}
+.donutrow{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.donut{width:136px;height:136px;flex:none}
+.donut circle{fill:none;stroke-width:6}
+.donut text{font:700 5px var(--display);fill:var(--ink);text-anchor:middle}
+.donut text.s{font:500 2.6px var(--body);fill:var(--muted)}
+.keys{display:grid;gap:7px;font-size:13px;min-width:0;flex:1}
+.keys div{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:baseline}
+.keys em{font-style:normal;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.keys small{grid-column:2/-1;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;margin-top:-5px}
+.keys .sw{align-self:center}
+.bars{display:grid;gap:7px}
+.bar{display:grid;grid-template-columns:104px 1fr 54px;align-items:center;gap:8px;font-size:13px}
+.bar span{min-width:0;overflow-wrap:anywhere}
+.bar .tr{height:10px;background:var(--surface-2);border-radius:2px;overflow:hidden}
+.bar .fl{height:100%;background:var(--accent2)}
+.bar.m .fl{background:var(--accent3)}
+.bar output{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.split{display:flex;height:14px;border-radius:3px;overflow:hidden;gap:2px}
+.split i{display:block;height:100%}
+.splitkeys{display:flex;justify-content:space-between;gap:12px;margin-top:6px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;flex-wrap:wrap}
+.rank{max-height:380px;overflow-y:auto;padding-right:4px}
+.rank button{display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:8px 0;cursor:pointer}
+.rank button:hover b{text-decoration:underline}
+.rank b{font-weight:600;min-width:0}
+.rank span{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}
+.rank i{grid-column:1/-1;height:4px;border-radius:2px;background:var(--surface-2);position:relative;overflow:hidden}
+.rank i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--accent2)}
+.rank .m i::after{background:var(--accent3)}
+.rdsum{display:grid;gap:7px;font-size:13px;margin-bottom:8px}
+.rdsum>div{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center}
+.rdsum b{font:700 15px var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
+.rdsum .tot{border-top:1px solid var(--line);padding-top:7px}
+.rdsum .lgl{width:22px!important}
+.rdlist{display:grid;font-size:13px}
+.rdlist>div{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--line)}
+.rdlist small{color:var(--muted);font-size:12px}
+.rdlist output{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.back{margin-bottom:10px;background:none;border:0;padding:0;color:var(--focus);cursor:pointer;font-size:13px}
+.empty{color:var(--muted);font-size:13px;margin:0}
+
+@media (max-width:1180px){.grid{grid-template-columns:240px minmax(0,1fr)}.panel{grid-column:1/-1}}
+@media (max-width:760px){
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .mapwrap{order:0;height:62vh;min-height:380px}.kpis{order:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kpi{min-width:0}.kpi .big{font-size:24px}.kpi .sub{font-size:17px}.minis{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kpis .minis,.kpis .src{grid-column:1/-1}.panel{order:2}
+  .field select{min-width:0;width:100%}.controls,.field{width:100%}
+  .logo{width:52px;height:52px}
+}
+@media (prefers-reduced-motion:reduce){.ap{transition:none}}
+</style>
+
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <img class="logo" src="logo.png" alt="Logo de l’Office guinéen des parcs nationaux et réserves de faune">
+      <div>
+        <h2>MEDD / OFFICE GUINEEN DES PARCS NATIONAUX ET RESERVES DE FAUNE</h2>
+        <marquee><p>Réseau guinéen des aires protégées</p></marquee>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="field"><label for="regionSel">Sélectionner une Région</label><select id="regionSel"></select></div>
+      <div class="field"><label for="prefSel">Sélectionner une Préfecture</label><select id="prefSel"></select></div>
+      <div class="field"><label for="apSel">Sélectionner une AP/AMP</label><select id="apSel"></select></div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="kpis" aria-label="Indicateurs nationaux">
+      <div class="kpi"><h2>Proportion zone terrestre/GN</h2><div class="big" id="kLand"></div><div class="sub" id="kLandP"></div></div>
+      <div class="kpi marine"><h2>Proportion zone marine / ZM</h2><div class="big" id="kSea"></div><div class="sub" id="kSeaP"></div></div>
+      <div class="minis">
+        <div class="kpi"><h2>Régions : </h2><div class="big" id="kReg"></div></div>
+        <div class="kpi"><h2>Communes : </h2><div class="big" id="kCom"></div></div>
+        <div class="kpi"><h2>Préfectures : </h2><div class="big" id="kPref"></div></div>
+        <div class="kpi"><h2>Villages : </h2><div class="big" id="kVil"></div></div>
+      </div>
+      <p class="src">Sources : Base de Données OGPNRF,</p><p class="src">Réalisation : OGPNRF</p>
+    </section>
+
+    <section class="mapwrap" aria-label="Carte des aires protégées">
+      <svg id="map" role="group" aria-label="Carte interactive de la Guinée"></svg>
+      <div class="msg" id="loading">Chargement des données…</div>
+      <div class="tools">
+        <button id="zin" aria-label="Zoom avant">+</button>
+        <button id="zout" aria-label="Zoom arrière">−</button>
+        <button id="zreset" class="reset">Zoom Global</button>
+        <button id="layersBtn" class="layersbtn" aria-expanded="false" aria-controls="layersPanel"><span>Couches</span><i class="chev" aria-hidden="true"></i></button>
+        <div class="layers" id="layersPanel" role="group" aria-label="Couches de la carte" hidden></div>
+      </div>
+      <div class="legend" aria-label="Légende">
+        <div><span class="sw"><i style="background:var(--zip)"></i><i style="background:var(--tampon)"></i><i style="background:var(--transition)"></i></span>Terre : ZIP · tampon · transition</div>
+        <div><span class="sw"><i style="background:var(--m-zip)"></i><i style="background:var(--m-tampon)"></i><i style="background:var(--m-transition)"></i></span>Mer : ZIP · tampon · transition</div>
+        <div><span class="sw"><i class="zmk"></i></span>Limite ZEE</div>
+      </div>
+      <div class="tip" id="tip" hidden></div>
+    </section>
+
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </div>
+</div>
+
+<script src="vendor/shp.min.js"></script>
+<script src="data/donnees.js"></script>
+<script>
+(function(){
+const GN_HA = 24585700;    // superficie officielle de la Guinée (ha)
+const ZONES = [['zip','ZIP','Zone d’intérêt prioritaire'],['tampon','Zone tampon',''],['transition','Zone de transition','']];
+const CITIES=[['Conakry',-13.68,9.51],['Boké',-14.29,10.94],['Kindia',-12.87,10.06],['Mamou',-12.09,10.38],['Labé',-12.29,11.32],['Faranah',-10.75,10.04],['Kankan',-9.31,10.39],['N’Zérékoré',-8.82,7.76]];
+const SEA_LBL=[-16.6,9.0];
+const COUNTRY_LBL={'SÉNÉGAL':[-13.6,13.0,['SÉNÉGAL']],'MALI':[-9.5,13.0,['MALI']],'CÔTE D’IVOIRE':[-7.75,8.9,['CÔTE','D’IVOIRE']],'LIBERIA':[-9.3,6.7,['LIBERIA']],'SIERRA LEONE':[-11.7,7.7,['SIERRA LEONE']],'GUINÉE-BISSAU':[-14.7,12.35,['GUINÉE-BISSAU']],'GAMBIE':[-15.3,13.45,['GAMBIE']]};
+
+/* ---------- Projection ---------- */
+const LON0=-18.6, LAT0=13.3, K=90, COS=Math.cos(10*Math.PI/180);
+const X=lon=>(lon-LON0)*COS*K, Y=lat=>(LAT0-lat)*K;
+const W=X(-7.0), H=Y(6.6);
+const ring=r=>'M'+r.map(p=>X(p[0]).toFixed(2)+' '+Y(p[1]).toFixed(2)).join('L')+'Z';
+function gpath(g){
+  if(!g)return '';
+  if(g.type==='Polygon')return g.coordinates.map(ring).join('');
+  if(g.type==='MultiPolygon')return g.coordinates.map(pl=>pl.map(ring).join('')).join('');
+  return '';
+}
+function gbox(g){
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  const polys=g.type==='Polygon'?[g.coordinates]:g.coordinates;
+  polys.forEach(pl=>pl[0].forEach(p=>{const x=X(p[0]),y=Y(p[1]);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}));
+  return{x0,y0,x1,y1};
+}
+const mergeBox=bs=>({x0:Math.min(...bs.map(b=>b.x0)),y0:Math.min(...bs.map(b=>b.y0)),x1:Math.max(...bs.map(b=>b.x1)),y1:Math.max(...bs.map(b=>b.y1))});
+
+/* ---------- Utilitaires ---------- */
+const $=s=>document.querySelector(s);
+const nf=new Intl.NumberFormat('fr-FR');
+const fmt=n=>nf.format(Math.round(n));
+const pc=(n,d=2)=>n.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d})+' %';
+const compact=n=>n>=1e6?(n/1e6).toLocaleString('fr-FR',{maximumFractionDigits:2})+' M':Math.round(n/1e3)+' k';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const KIND={terrestre:'Aire terrestre',marin:'Aire marine',mixte:'Terre et mer'};
+const zcol=(k,m)=>`var(--${m?'m-':''}${k})`;
+
+const svg=$('#map'), tip=$('#tip');
+let PA=[], byId={}, PREFS=[], SUM=null;
+const state={sel:null,region:'all',pref:'all'};
+let view={x:0,y:0,w:W,h:H}, anim=0;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- Chargement ---------- */
+const get=f=>fetch('data/'+f).then(r=>{if(!r.ok)throw new Error(f+' : '+r.status);return r.json()});
+const FILES=['aires','zonage','prefectures','limites','voisins'];
+const load=()=>window.DONNEES
+  ? Promise.resolve(FILES.map(n=>window.DONNEES[n]).concat([window.DONNEES.resume]))
+  : Promise.all(FILES.map(n=>get(n+'.geojson')).concat([get('resume.json')]));
+load()
+ .then(([aires,zonage,prefs,limites,voisins,resume])=>init(aires,zonage,prefs,limites,voisins,resume))
+ .catch(err=>{$('#loading').innerHTML='Impossible de charger les données.<br><small>'+esc(err.message)+'</small>'});
+
+function init(aires,zonage,prefs,limites,voisins,resume){
+  SUM=resume;
+  PA=aires.features.map(f=>({...f.properties,geom:f.geometry,box:gbox(f.geometry)}));
+  PA.forEach(p=>{p.share_land=p.ha_land/GN_HA*100;p.share_sea=p.ha_sea/SUM.zm_ha*100});
+  byId=Object.fromEntries(PA.map(p=>[p.id,p]));
+  PREFS=prefs.features.map(f=>({...f.properties,geom:f.geometry,box:gbox(f.geometry)}));
+  const zByAp={};
+  zonage.features.forEach(f=>{(zByAp[f.properties.ap]=zByAp[f.properties.ap]||[]).push(f)});
+  const ord={transition:0,tampon:1,zip:2};
+  const gnF=limites.features[0],zmF=limites.features[1];
+
+  const grat=[];
+  for(let lon=-18;lon<=-8;lon+=1)grat.push(`M${X(lon).toFixed(1)} -3000V3000`);
+  for(let lat=7;lat<=13;lat+=1)grat.push(`M-3000 ${Y(lat).toFixed(1)}H3000`);
+
+  svg.innerHTML=`
+   <rect class="ocean" x="-5000" y="-5000" width="11000" height="11000"/>
+   <path class="graticule" d="${grat.join('')}"/>
+   ${voisins.features.map(f=>`<path class="neigh" d="${gpath(f.geometry)}"/>`).join('')}
+   <path class="gn" d="${gpath(gnF.geometry)}"/>
+   <g id="rlayers"></g>
+   <g id="prefs">${PREFS.map((p,i)=>`<path class="pf" data-i="${i}" d="${gpath(p.geom)}"/>`).join('')}</g>
+   <path class="gnline" d="${gpath(gnF.geometry)}"/>
+   <path class="zmline" d="${gpath(zmF.geometry)}"/>
+   ${voisins.features.map(f=>{const c=COUNTRY_LBL[f.properties.name];return c?c[2].map((t,i)=>`<text class="lbl country" x="${X(c[0]).toFixed(1)}" y="${(Y(c[1])+i*14).toFixed(1)}" text-anchor="middle">${t}</text>`).join(''):''}).join('')}
+   <text class="lbl sea" x="${X(SEA_LBL[0])}" y="${Y(SEA_LBL[1])}" text-anchor="middle">Zone Economique Exclusive</text>
+   <g id="aps">${PA.map(p=>`<g class="ap" data-id="${p.id}" tabindex="0" role="button" aria-label="${esc(p.name)}">
+     ${(zByAp[p.id]||[]).sort((a,b)=>ord[a.properties.zone]-ord[b.properties.zone]).map(f=>`<path class="zp z-${f.properties.zone} ${f.properties.kind==='marin'?'marin':''}" d="${gpath(f.geometry)}"/>`).join('')}
+     <path class="halo" d="${gpath(p.geom)}"/>
+   </g>`).join('')}</g>
+   <g id="rdlayer"></g><g id="vlayer"></g><g id="rdlblayer"></g><g id="ulayers"></g>
+   <g id="aplbls">${PA.map(p=>`<text class="aplbl" data-id="${p.id}" x="${((p.box.x0+p.box.x1)/2).toFixed(1)}" y="${((p.box.y0+p.box.y1)/2).toFixed(1)}">${esc(p.name)}</text>`).join('')}</g>
+   ${CITIES.map(c=>`<g><circle class="dot" cx="${X(c[1]).toFixed(1)}" cy="${Y(c[2]).toFixed(1)}" r="3"/><text class="lbl city" x="${(X(c[1])+6).toFixed(1)}" y="${(Y(c[2])+4).toFixed(1)}">${c[0]}</text></g>`).join('')}`;
+
+  // listes déroulantes
+  const regs=SUM.regions_list;
+  $('#regionSel').innerHTML='<option value="all">Liste régions</option>'+regs.map(r=>`<option>${esc(r)}</option>`).join('');
+  fillPrefSel();fillApSel();renderKpis();
+  $('#loading').hidden=true;
+  setView(fullView());select(null,false);
+  restoreUserLayers();
+  (window.DONNEES&&window.DONNEES.villages?Promise.resolve(window.DONNEES.villages):get('villages.json'))
+    .then(drawVillages).catch(()=>setLayerCount('villages','indisponible'));
+  (window.DONNEES&&window.DONNEES.routes?Promise.resolve(window.DONNEES.routes):get('routes.geojson'))
+    .then(drawRoutes).catch(()=>setLayerCount('routes','indisponible'));
+}
+const ROAD_CLS={'Routes principales':'rd-p','Routes secondaires':'rd-s'};
+function drawRoutes(fc){
+  const rc=t=>ROAD_CLS[t]||'rd-s';
+  const lines={};let lbl='';
+  fc.features.forEach(f=>{
+    const g=f.geometry;
+    if(g.type==='Point'){
+      const x=X(g.coordinates[0]).toFixed(1),y=Y(g.coordinates[1]).toFixed(1),pr=f.properties;
+      lbl+=`<text class="rdlbl ${rc(pr.type)}${pr.minor?' minor':''}" x="${x}" y="${y}" transform="rotate(${pr.angle} ${x} ${y})">${esc(pr.nom)}</text>`;
+      return;
+    }
+    const parts=g.type==='LineString'?[g.coordinates]:g.coordinates;
+    const c=rc(f.properties.type);
+    lines[c]=(lines[c]||'')+parts.map(l=>'M'+l.map(p=>X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('L')).join('');
+  });
+  const order=['rd-s','rd-p'];   // principales dessinées par-dessus
+  svg.querySelector('#rdlayer').innerHTML=order.filter(c=>lines[c]).map(c=>`<path class="rdc ${c}" d="${lines[c]}"/><path class="rd ${c}" d="${lines[c]}"/>`).join('');
+  svg.querySelector('#rdlblayer').innerHTML=lbl;
+}
+function drawVillages(v){
+  const xy=v.xy,q=v.q;let d='';
+  for(let i=0;i<xy.length;i+=2)d+='M'+X(xy[i]/q).toFixed(1)+' '+Y(xy[i+1]/q).toFixed(1)+'h.01';
+  const el=document.createElementNS('http://www.w3.org/2000/svg','path');
+  el.setAttribute('class','vil');el.setAttribute('d',d);
+  svg.querySelector('#vlayer').appendChild(el);
+}
+
+/* ---------- Couches ----------
+   Pour ajouter une couche de base : 1) ajouter une entrée dans LAYERS (option `leg` : lignes de légende affichées avec la couche) ;
+   2) dessiner ses éléments dans le SVG (ils doivent correspondre au sélecteur `sel`) ;
+   3) appeler setLayerCount('id', texte) si on veut afficher un compteur.
+   Le panneau, la case à cocher et le masquage sont générés automatiquement.
+   Les couches ajoutées par l'utilisateur (boutons Ajouter / Enregistrer / Supprimer) s'insèrent dans la même liste avec `user:true`. */
+const LAYERS=[
+  {id:'aires',label:'Aires protégées',on:true,sw:'<i style="background:var(--tampon)"></i>',sel:'#aps,#aplbls'},
+  {id:'prefectures',label:'Limites des préfectures',on:true,sw:'<i style="border:1px solid var(--prefline);background:var(--prefon)"></i>',sel:'#prefs'},
+  {id:'zm',label:'Zone marine',on:true,sw:'<i style="height:0;border-top:2px dashed var(--zm)"></i>',sel:'.zmline,.lbl.sea'},
+  {id:'villages',label:'Villages',on:false,sw:'<i class="vdot"></i>',sel:'#vlayer'},
+  {id:'routes',label:'Routes',on:false,sw:'<i class="lgl" style="border-top:2.5px solid var(--rdp)"></i>',sel:'#rdlayer,#rdlblayer',
+   leg:['<span class="sw"><i class="lgl" style="border-top:2.5px solid var(--rdp)"></i></span>Routes principales','<span class="sw"><i class="lgl" style="border-top:2.5px solid var(--rds)"></i></span>Routes secondaires']}
+];
+const layerOff=new Set(LAYERS.filter(l=>!l.on).map(l=>l.id));
+const layerStyle=document.createElement('style');
+function rebuildLayerStyle(){
+  layerStyle.textContent=LAYERS.map(l=>`#map[data-off~="${l.id}"] :is(${l.sel}){display:none}`+(l.leg?`\n.mapwrap[data-off~="${l.id}"] .lg-${l.id}{display:none}`:'')).join('\n');
+}
+document.head.appendChild(layerStyle);
+function applyLayers(){const v=[...layerOff].join(' ');svg.setAttribute('data-off',v);svg.parentElement.setAttribute('data-off',v)}
+function setLayerCount(id,txt){const el=document.getElementById('lcnt-'+id);if(el)el.textContent=txt}
+function layerRow(l){
+  const tag=l.user?(l.saved?'enregistrée':'non enregistrée'):'';
+  const del=l.user?`<button type="button" class="lx" data-del="${l.id}" aria-label="Supprimer la couche ${esc(l.label)}">✕</button>`:'';
+  const op=l.kind==='raster'?`<div class="lop"><label for="op-${l.id}">Opacité</label><input type="range" id="op-${l.id}" data-op="${l.id}" min="10" max="100" step="5" value="${Math.round(l.opacity*100)}"><output id="opv-${l.id}">${Math.round(l.opacity*100)} %</output></div>`:'';
+  return `<div class="lline"><label class="lrow" for="lyr-${l.id}"><input type="checkbox" id="lyr-${l.id}" data-layer="${l.id}" ${layerOff.has(l.id)?'':'checked'}><span class="lsw">${l.sw}</span><span class="lname">${esc(l.label)}</span><span class="lcnt" id="lcnt-${l.id}">${tag}</span></label>${del}</div>${op}`;
+}
+function renderLayerRows(){$('#lrows').innerHTML=LAYERS.map(layerRow).join('')}
+(function buildLayers(){
+  const panel=$('#layersPanel');
+  panel.innerHTML='<h4>Couches affichées</h4><div id="lrows"></div>'
+   +'<div class="ltools"><button type="button" id="lAdd" title="Ajouter une couche GeoJSON, shapefile ou image GeoTIFF">Ajouter</button><button type="button" id="lSave" title="Enregistrer les couches ajoutées dans ce navigateur">Enregistrer</button><button type="button" id="lDel" aria-pressed="false" title="Supprimer une couche ajoutée">Supprimer</button></div>'
+   +'<form id="lpw" class="lpw" hidden><label for="lpwIn">Mot de passe pour enregistrer</label><div><input type="password" id="lpwIn" autocomplete="off"><button type="submit">Valider</button></div></form>'
+   +'<input type="file" id="lFile" multiple accept=".zip,.shp,.dbf,.prj,.cpg,.geojson,.json,.tif,.tiff" hidden>'
+   +'<p class="lmsg" id="lmsg" role="status" aria-live="polite"></p>';
+  renderLayerRows();rebuildLayerStyle();
+  panel.addEventListener('change',e=>{
+    const c=e.target.closest('[data-layer]');if(!c)return;
+    c.checked?layerOff.delete(c.dataset.layer):layerOff.add(c.dataset.layer);
+    applyLayers();
+  });
+  panel.addEventListener('input',e=>{
+    const r=e.target.closest('[data-op]');if(!r)return;
+    const l=LAYERS.find(x=>x.id===r.dataset.op);if(!l)return;
+    l.opacity=r.value/100;$('#opv-'+l.id).textContent=r.value+' %';
+    const im=document.getElementById('ul-'+l.id);if(im)im.setAttribute('opacity',l.opacity);
+    if(l.saved){l.saved=false;setLayerCount(l.id,'non enregistrée')}
+  });
+  panel.addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(d)removeUserLayer(d.dataset.del)});
+  LAYERS.filter(l=>l.leg).forEach(l=>{$('.legend').insertAdjacentHTML('beforeend',l.leg.map(r=>`<div class="lg lg-${l.id}">${r}</div>`).join(''))});
+  $('#lAdd').onclick=()=>$('#lFile').click();
+  $('#lFile').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)importFiles(fs)};
+  $('#lSave').onclick=askSave;
+  $('#lpw').onsubmit=async e=>{
+    e.preventDefault();const v=$('#lpwIn').value;$('#lpwIn').value='';
+    if(await sha256(v)===SAVE_HASH){saveUnlocked=true;$('#lpw').hidden=true;saveUserLayers()}
+    else lmsg('Mot de passe incorrect. Les couches n’ont pas été enregistrées.',true);
+  };
+  $('#lDel').onclick=toggleDeleteMode;
+  const btn=$('#layersBtn');
+  btn.onclick=()=>{const open=btn.getAttribute('aria-expanded')!=='true';btn.setAttribute('aria-expanded',open);panel.hidden=!open};
+  applyLayers();
+})();
+
+/* ---------- Couches ajoutées par l'utilisateur ---------- */
+const SVGNS='http://www.w3.org/2000/svg';
+const UCOLORS=['#d6336c','#1c7ed6','#f08c00','#37b24d','#7048e8','#0c8599','#e8590c','#868e96'];
+let ucount=0;
+function lmsg(t,err){const m=$('#lmsg');m.textContent=t;m.classList.toggle('err',!!err)}
+const baseName=n=>n.replace(/\.[^.]+$/,'');
+const ext=f=>(f.name.toLowerCase().match(/\.[^.]+$/)||[''])[0];
+function toFC(o){
+  if(!o||typeof o!=='object'||Array.isArray(o))throw new Error('Fichier vide ou non reconnu.');
+  if(o.type==='FeatureCollection'&&Array.isArray(o.features))return o;
+  if(o.type==='Feature')return{type:'FeatureCollection',features:[o]};
+  if(o.type==='GeometryCollection'||(o.type&&o.coordinates))return{type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:o}]};
+  throw new Error('GeoJSON non reconnu : FeatureCollection, Feature ou géométrie attendus.');
+}
+function collect(g,acc){
+  if(!g)return;const c=g.coordinates;
+  switch(g.type){
+    case 'Point':acc.pt.push(c);break;
+    case 'MultiPoint':c.forEach(p=>acc.pt.push(p));break;
+    case 'LineString':acc.ln.push(c);break;
+    case 'MultiLineString':c.forEach(l=>acc.ln.push(l));break;
+    case 'Polygon':acc.pg.push(c);break;
+    case 'MultiPolygon':c.forEach(p=>acc.pg.push(p));break;
+    case 'GeometryCollection':(g.geometries||[]).forEach(x=>collect(x,acc));break;
+  }
+}
+function buildGeom(fc){
+  const acc={pt:[],ln:[],pg:[]};
+  fc.features.forEach(f=>collect(f&&f.geometry,acc));
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,bad=false;
+  const upd=p=>{if(!p||!(Math.abs(p[0])<=180&&Math.abs(p[1])<=90)){bad=true;return}const x=X(p[0]),y=Y(p[1]);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)};
+  acc.pt.forEach(upd);acc.ln.forEach(l=>l.forEach(upd));acc.pg.forEach(pl=>pl.forEach(r=>r.forEach(upd)));
+  if(bad)throw new Error('les coordonnées ne sont pas en degrés (WGS84). Pour un shapefile, ajoutez aussi le fichier .prj ; pour un GeoJSON, utilisez des longitudes et latitudes.');
+  if(x0>x1)throw new Error('la couche ne contient aucune géométrie.');
+  const P=p=>X(p[0]).toFixed(2)+' '+Y(p[1]).toFixed(2),line=l=>'M'+l.map(P).join('L');
+  return{pt:acc.pt.map(p=>'M'+P(p)+'h.01').join(''),ln:acc.ln.map(line).join(''),pg:acc.pg.map(pl=>pl.map(r=>line(r)+'Z').join('')).join(''),box:{x0,y0,x1,y1},n:acc};
+}
+function addUserLayer(name,fc,o){
+  o=o||{};
+  const color=o.color||UCOLORS[ucount++%UCOLORS.length];
+  const g=buildGeom(fc);   // lève une erreur avant toute modification de la carte
+  const id=o.id||'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  const el=document.createElementNS(SVGNS,'g');
+  el.id='ul-'+id;el.style.setProperty('--uc',color);
+  el.innerHTML=(g.pg?`<path class="uly-pg" fill-rule="evenodd" d="${g.pg}"/>`:'')+(g.ln?`<path class="uly-ln" d="${g.ln}"/>`:'')+(g.pt?`<path class="uly-pt" d="${g.pt}"/>`:'');
+  svg.querySelector('#ulayers').appendChild(el);
+  const l={id,label:name,on:true,user:true,saved:!!o.saved,color,fc,box:g.box,n:g.n,sw:(g.n.pg.length&&!g.n.ln.length&&!g.n.pt.length)?`<i style="border:2px solid ${color}"></i>`:`<i style="background:${color};opacity:.85"></i>`,sel:'#ul-'+id};
+  LAYERS.push(l);rebuildLayerStyle();renderLayerRows();applyLayers();
+  return l;
+}
+
+/* ---------- Images GeoTIFF ---------- */
+const LIBS={
+  geotiff:{cdn:'https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js',local:'vendor/geotiff.js',global:'GeoTIFF'},
+  proj4:{cdn:'https://cdn.jsdelivr.net/npm/proj4@2.9.2/dist/proj4.js',local:'vendor/proj4.js',global:'proj4'}
+};
+const LIB_LOCAL=true;    // true dans la version GitHub : bibliothèques locales (dossier vendor/) essayées en premier
+const loadScript=u=>new Promise((ok,ko)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{s.remove();ko(new Error('échec'))};document.head.appendChild(s)});
+async function loadLib(k){
+  const L=LIBS[k];if(window[L.global])return window[L.global];
+  for(const u of (LIB_LOCAL?[L.local,L.cdn]:[L.cdn,L.local])){try{await loadScript(u);if(window[L.global])return window[L.global]}catch(e){}}
+  throw new Error('la lecture des images GeoTIFF n’est pas disponible (bibliothèque non chargée). Réessayez avec une connexion.');
+}
+function tiffCRS(gk,bb){
+  const proj=gk.ProjectedCSTypeGeoKey,geo=gk.GeographicTypeGeoKey;
+  if(proj&&proj!==32767){
+    if(proj>=32601&&proj<=32660)return{def:`+proj=utm +zone=${proj-32600} +datum=WGS84 +units=m +no_defs`};
+    if(proj>=32701&&proj<=32760)return{def:`+proj=utm +zone=${proj-32700} +south +datum=WGS84 +units=m +no_defs`};
+    if(proj===3857||proj===900913)return{def:'+proj=merc +a=6378137 +b=6378137 +lat_ts=0 +lon_0=0 +x_0=0 +y_0=0 +k=1 +units=m +nadgrids=@null +no_defs'};
+    return{err:`système de coordonnées EPSG:${proj} non géré. Exportez l’image en WGS84 (EPSG:4326) ou en UTM.`};
+  }
+  if(geo||(bb[0]>=-180&&bb[2]<=180&&bb[1]>=-90&&bb[3]<=90))return{};
+  return{err:'système de coordonnées inconnu. Exportez l’image en WGS84 (EPSG:4326) ou en UTM.'};
+}
+function pct(a,n,skip){   // bornes 2 % / 98 % sur un échantillon
+  const v=[],step=Math.max(1,Math.floor(a.length/20000));
+  for(let i=0;i<a.length;i+=step){const x=a[i];if(x===x&&x!==skip&&isFinite(x))v.push(x)}
+  if(!v.length)return[0,1];
+  v.sort((p,q)=>p-q);
+  const lo=v[Math.floor(v.length*.02)],hi=v[Math.min(v.length-1,Math.floor(v.length*.98))];
+  return hi>lo?[lo,hi]:[v[0],v[0]+1];
+}
+function tiffRGBA(bands,rw,rh,nodata,alpha8){
+  const n=rw*rh,out=new Uint8ClampedArray(n*4),nb=bands.length,rgb=nb>=3;
+  const ch=(rgb?[0,1,2]:[0,0,0]).map(i=>bands[i]);
+  const rng=ch.map(a=>a instanceof Uint8Array||a instanceof Uint8ClampedArray?null:pct(a,n,nodata));
+  const byte=(v,r)=>r?Math.max(0,Math.min(255,(v-r[0])/(r[1]-r[0])*255)):v;
+  for(let i=0,o=0;i<n;i++,o+=4){
+    const a=ch[0][i],b=ch[1][i],c=ch[2][i];
+    let ok=a===a&&b===b&&c===c&&!(nodata!=null&&a===nodata&&b===nodata&&c===nodata)&&isFinite(a);
+    out[o]=byte(a,rng[0]);out[o+1]=byte(b,rng[1]);out[o+2]=byte(c,rng[2]);
+    out[o+3]=ok?(alpha8?alpha8[i]:255):0;
+  }
+  return out;
+}
+async function readTiff(f){
+  const G=await loadLib('geotiff');
+  let img;try{img=await (await G.fromArrayBuffer(await f.arrayBuffer())).getImage()}catch(e){throw new Error(`« ${f.name} » : image TIFF illisible.`)}
+  let bb;try{bb=img.getBoundingBox()}catch(e){throw new Error(`« ${f.name} » : image non géoréférencée (aucune coordonnée). Utilisez un GeoTIFF.`)}
+  const crs=tiffCRS(img.getGeoKeys()||{},bb);
+  if(crs.err)throw new Error(`« ${f.name} » : ${crs.err}`);
+  const w=img.getWidth(),h=img.getHeight(),fd=img.fileDirectory||{};
+  const lim=crs.def?3000:2048,k=Math.min(1,lim/Math.max(w,h)),rw=Math.max(1,Math.round(w*k)),rh=Math.max(1,Math.round(h*k));
+  let bands,alpha8=null;
+  try{
+    if(fd.PhotometricInterpretation===3){
+      const rgb=await img.readRGB({width:rw,height:rh,interleave:true,resampleMethod:'nearest'}),n=rw*rh;
+      bands=[0,1,2].map(j=>{const a=new Uint8Array(n);for(let i=0;i<n;i++)a[i]=rgb[i*3+j];return a});
+    }else{
+      const spp=img.getSamplesPerPixel(),pick=[];for(let i=0;i<Math.min(spp,4);i++)pick.push(i);
+      const r=await img.readRasters({width:rw,height:rh,samples:pick,resampleMethod:'nearest'});
+      bands=Array.from(r);
+      if(bands.length>=4&&fd.ExtraSamples&&[1,2].includes([].concat(Array.from(fd.ExtraSamples))[0])&&bands[3] instanceof Uint8Array)alpha8=bands[3];
+      if(bands.length===2)bands=[bands[0]];
+    }
+  }catch(e){throw new Error(`« ${f.name} » : lecture des pixels impossible (${e.message||'format non géré'}).`)}
+  const nd=img.getGDALNoData?img.getGDALNoData():null;
+  const rgba=tiffRGBA(bands,rw,rh,nd,alpha8);
+  const cv=document.createElement('canvas');
+  let bbox=[bb[0],bb[1],bb[2],bb[3]];
+  if(!crs.def){
+    cv.width=rw;cv.height=rh;cv.getContext('2d').putImageData(new ImageData(rgba,rw,rh),0,0);
+  }else{
+    const P=await loadLib('proj4'),tr=P(crs.def,'EPSG:4326');
+    let lo0=1e9,la0=1e9,lo1=-1e9,la1=-1e9;
+    for(let i=0;i<=20;i++)for(let j=0;j<=20;j++){
+      const x=bb[0]+(bb[2]-bb[0])*i/20,y=bb[1]+(bb[3]-bb[1])*j/20,q=tr.forward([x,y]);
+      if(!isFinite(q[0])||!isFinite(q[1]))throw new Error(`« ${f.name} » : conversion de coordonnées impossible (zone UTM incorrecte ?).`);
+      lo0=Math.min(lo0,q[0]);lo1=Math.max(lo1,q[0]);la0=Math.min(la0,q[1]);la1=Math.max(la1,q[1]);
+    }
+    bbox=[lo0,la0,lo1,la1];
+    const asp=(lo1-lo0)*COS/(la1-la0),ow=asp>=1?1600:Math.max(1,Math.round(1600*asp)),oh=asp>=1?Math.max(1,Math.round(1600/asp)):1600;
+    const G2=16,gx=[],gy=[];   // grille grossière de la transformation inverse
+    for(let j=0;j<=G2;j++)for(let i=0;i<=G2;i++){
+      const q=tr.inverse([lo0+(lo1-lo0)*i/G2,la1-(la1-la0)*j/G2]);
+      gx.push((q[0]-bb[0])/(bb[2]-bb[0])*rw);gy.push((bb[3]-q[1])/(bb[3]-bb[1])*rh);
+    }
+    const out=new Uint8ClampedArray(ow*oh*4);
+    for(let py=0;py<oh;py++){
+      const v=py/oh*G2,j=Math.min(G2-1,Math.floor(v)),fv=v-j;
+      for(let px=0;px<ow;px++){
+        const u=px/ow*G2,i=Math.min(G2-1,Math.floor(u)),fu=u-i,a=j*(G2+1)+i,b=a+1,c=a+G2+1,d=c+1;
+        const sx=Math.floor((gx[a]*(1-fu)+gx[b]*fu)*(1-fv)+(gx[c]*(1-fu)+gx[d]*fu)*fv);
+        const sy=Math.floor((gy[a]*(1-fu)+gy[b]*fu)*(1-fv)+(gy[c]*(1-fu)+gy[d]*fu)*fv);
+        if(sx<0||sy<0||sx>=rw||sy>=rh)continue;
+        const so=(sy*rw+sx)*4,o=(py*ow+px)*4;
+        out[o]=rgba[so];out[o+1]=rgba[so+1];out[o+2]=rgba[so+2];out[o+3]=rgba[so+3];
+      }
+    }
+    cv.width=ow;cv.height=oh;cv.getContext('2d').putImageData(new ImageData(out,ow,oh),0,0);
+  }
+  if(!(bbox[0]>=-180&&bbox[2]<=180&&bbox[1]>=-90&&bbox[3]<=90))throw new Error(`« ${f.name} » : l’image est hors du globe (coordonnées incorrectes).`);
+  return{dataUrl:cv.toDataURL('image/png'),bbox,w,h};
+}
+function addRasterLayer(name,r,o){
+  o=o||{};
+  const id=o.id||'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),op=o.opacity||1;
+  const x0=X(r.bbox[0]),x1=X(r.bbox[2]),y0=Y(r.bbox[3]),y1=Y(r.bbox[1]);
+  const el=document.createElementNS(SVGNS,'image');
+  el.id='ul-'+id;el.setAttribute('class','uly-img');el.setAttribute('href',r.dataUrl);
+  el.setAttribute('x',x0.toFixed(2));el.setAttribute('y',y0.toFixed(2));el.setAttribute('width',(x1-x0).toFixed(2));el.setAttribute('height',(y1-y0).toFixed(2));
+  el.setAttribute('preserveAspectRatio','none');el.setAttribute('opacity',op);
+  svg.querySelector('#rlayers').appendChild(el);
+  const l={id,label:name,on:true,user:true,kind:'raster',saved:!!o.saved,opacity:op,dataUrl:r.dataUrl,bbox:r.bbox,box:{x0,y0,x1,y1},
+    sw:'<i style="background:linear-gradient(135deg,#2b8a3e,#f1c40f 55%,#c0392b)"></i>',sel:'#ul-'+id};
+  LAYERS.push(l);rebuildLayerStyle();renderLayerRows();applyLayers();
+  return l;
+}
+async function readFiles(files){
+  const out=[],by=e=>files.filter(f=>ext(f)===e);
+  for(const f of by('.geojson').concat(by('.json'))){
+    let o;try{o=JSON.parse(await f.text())}catch(e){throw new Error(`« ${f.name} » n’est pas un JSON valide.`)}
+    out.push({name:baseName(f.name),fc:o});
+  }
+  const needShp=files.some(f=>ext(f)==='.zip'||ext(f)==='.shp');
+  if(needShp&&typeof window.shp==='undefined')throw new Error('la lecture des shapefiles n’est pas disponible (bibliothèque non chargée). Réessayez avec une connexion, ou ajoutez un GeoJSON.');
+  for(const f of by('.zip')){
+    let r;try{r=await window.shp(await f.arrayBuffer())}catch(e){throw new Error(`« ${f.name} » : archive illisible (elle doit contenir au moins un .shp et un .dbf).`)}
+    (Array.isArray(r)?r:[r]).forEach(x=>out.push({name:x.fileName?baseName(x.fileName):baseName(f.name),fc:x}));
+  }
+  for(const f of by('.shp')){
+    const b=baseName(f.name).toLowerCase(),find=e=>files.find(x=>baseName(x.name).toLowerCase()===b&&ext(x)===e);
+    const dbf=find('.dbf'),prj=find('.prj'),cpg=find('.cpg');
+    let geoms;try{geoms=window.shp.parseShp(await f.arrayBuffer(),prj?await prj.text():undefined)}catch(e){throw new Error(`« ${f.name} » : shapefile illisible.`)}
+    let attrs=null;
+    if(dbf){try{attrs=window.shp.parseDbf(await dbf.arrayBuffer(),cpg?(await cpg.text()).trim():undefined)}catch(e){try{attrs=window.shp.parseDbf(await dbf.arrayBuffer())}catch(e2){attrs=null}}}
+    const fc=attrs?window.shp.combine([geoms,attrs]):{type:'FeatureCollection',features:geoms.map(g=>({type:'Feature',properties:{},geometry:g}))};
+    out.push({name:baseName(f.name),fc});
+  }
+  for(const f of by('.tif').concat(by('.tiff')))out.push({name:baseName(f.name),raster:await readTiff(f)});
+  if(!out.length)throw new Error('format non reconnu. Choisissez un fichier .geojson, un .zip de shapefile, les fichiers .shp + .dbf (+ .prj), ou une image .tif (GeoTIFF).');
+  return out;
+}
+async function importFiles(files){
+  lmsg('Lecture en cours…');
+  try{
+    const items=await readFiles(files),added=[],errs=[];
+    for(const it of items){
+      try{added.push(it.raster?addRasterLayer(it.name,it.raster):addUserLayer(it.name,toFC(it.fc)))}catch(e){errs.push(`« ${it.name} » : ${e.message}`)}
+    }
+    if(added.length){
+      const l=added[added.length-1],n=l.n||{pg:[],ln:[],pt:[]};
+      const kinds=l.kind==='raster'?'image GeoTIFF':[n.pg.length&&`${n.pg.length} polygone(s)`,n.ln.length&&`${n.ln.length} ligne(s)`,n.pt.length&&`${n.pt.length} point(s)`].filter(Boolean).join(', ');
+      lmsg((added.length>1?`${added.length} couches ajoutées. `:`« ${l.label} » ajoutée : ${kinds}. `)+'Cliquez sur « Enregistrer » pour la conserver.'+(errs.length?' '+errs.join(' '):''),errs.length>0);
+      let bx={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};
+      added.forEach(a=>{bx={x0:Math.min(bx.x0,a.box.x0),y0:Math.min(bx.y0,a.box.y0),x1:Math.max(bx.x1,a.box.x1),y1:Math.max(bx.y1,a.box.y1)}});
+      flyTo(viewFor(bx,1.3));
+    }else lmsg(errs.join(' '),true);
+  }catch(e){lmsg(e.message?e.message.charAt(0).toUpperCase()+e.message.slice(1):String(e),true)}
+}
+/* Enregistrement dans le navigateur (IndexedDB) */
+const IDB={
+  open(){return new Promise((ok,ko)=>{try{const r=indexedDB.open('ogpnrf-couches',1);r.onupgradeneeded=()=>r.result.createObjectStore('couches',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}catch(e){ko(e)}})},
+  async tx(mode,fn){const db=await this.open();return new Promise((ok,ko)=>{const t=db.transaction('couches',mode),req=fn(t.objectStore('couches'));t.oncomplete=()=>{db.close();ok(req&&req.result)};t.onerror=t.onabort=()=>ko(t.error)})}
+};
+/* Mot de passe d'enregistrement : seule l'empreinte SHA-256 est dans le code.
+   Cette protection est côté navigateur : elle limite l'usage du bouton mais n'est pas un contrôle d'accès sécurisé. */
+const SAVE_HASH='e7877db8ba75d6c831a4411a7faa481a1078e4f5d0b094904d24499c13c092bf';
+let saveUnlocked=false;
+function sha256(str){
+  const m=new TextEncoder().encode(str),K=[],H=[];
+  const rr=(x,n)=>(x>>>n)|(x<<(32-n));
+  let pc=0;for(let c=2;pc<64;c++){let pr=true;for(let d=2;d*d<=c;d++)if(c%d===0){pr=false;break}
+    if(pr){K[pc]=(Math.pow(c,1/3)%1*4294967296)|0;if(pc<8)H[pc]=(Math.pow(c,.5)%1*4294967296)|0;pc++}}
+  const l=m.length,n=((l+9+63)>>6)<<6,b=new Uint8Array(n);b.set(m);b[l]=128;
+  const dv=new DataView(b.buffer);dv.setUint32(n-4,l*8,false);dv.setUint32(n-8,Math.floor(l*8/4294967296),false);
+  for(let o=0;o<n;o+=64){
+    const w=new Array(64);for(let i=0;i<16;i++)w[i]=dv.getUint32(o+i*4,false);
+    for(let i=16;i<64;i++){const s0=rr(w[i-15],7)^rr(w[i-15],18)^(w[i-15]>>>3),s1=rr(w[i-2],17)^rr(w[i-2],19)^(w[i-2]>>>10);w[i]=(w[i-16]+s0+w[i-7]+s1)|0}
+    let [a,bb,c,d,e,f,g,h]=H;
+    for(let i=0;i<64;i++){
+      const t1=(h+(rr(e,6)^rr(e,11)^rr(e,25))+((e&f)^(~e&g))+K[i]+w[i])|0,t2=((rr(a,2)^rr(a,13)^rr(a,22))+((a&bb)^(a&c)^(bb&c)))|0;
+      h=g;g=f;f=e;e=(d+t1)|0;d=c;c=bb;bb=a;a=(t1+t2)|0;
+    }
+    H[0]=(H[0]+a)|0;H[1]=(H[1]+bb)|0;H[2]=(H[2]+c)|0;H[3]=(H[3]+d)|0;H[4]=(H[4]+e)|0;H[5]=(H[5]+f)|0;H[6]=(H[6]+g)|0;H[7]=(H[7]+h)|0;
+  }
+  return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('');
+}
+function askSave(){
+  const ul=LAYERS.filter(l=>l.user);
+  if(!ul.length){lmsg('Aucune couche ajoutée à enregistrer.');return}
+  if(!ul.some(l=>!l.saved)){lmsg('Toutes les couches ajoutées sont déjà enregistrées.');return}
+  if(saveUnlocked){saveUserLayers();return}
+  $('#lpw').hidden=false;$('#lpwIn').focus();lmsg('Saisissez le mot de passe pour enregistrer.');
+}
+async function saveUserLayers(){
+  const ul=LAYERS.filter(l=>l.user),todo=ul.filter(l=>!l.saved);
+  if(!ul.length){lmsg('Aucune couche ajoutée à enregistrer.');return}
+  if(!todo.length){lmsg('Toutes les couches ajoutées sont déjà enregistrées.');return}
+  try{
+    await IDB.tx('readwrite',s=>{todo.forEach(l=>s.put(l.kind==='raster'?{id:l.id,name:l.label,kind:'raster',dataUrl:l.dataUrl,bbox:l.bbox,opacity:l.opacity}:{id:l.id,name:l.label,color:l.color,fc:l.fc}))});
+    todo.forEach(l=>l.saved=true);renderLayerRows();
+    lmsg(`${todo.length} couche(s) enregistrée(s) dans ce navigateur. Elles seront rechargées à la prochaine ouverture.`);
+  }catch(e){lmsg('Enregistrement impossible dans ce navigateur (stockage bloqué ou plein).',true)}
+}
+async function restoreUserLayers(){
+  try{
+    const all=await IDB.tx('readonly',s=>s.getAll())||[];
+    all.forEach(r=>{try{r.kind==='raster'?addRasterLayer(r.name,r,{saved:true,id:r.id,opacity:r.opacity}):addUserLayer(r.name,r.fc,{saved:true,id:r.id,color:r.color})}catch(e){}});
+    if(all.length)lmsg(`${all.length} couche(s) enregistrée(s) rechargée(s).`);
+  }catch(e){}
+}
+function setDeleteMode(on){$('#layersPanel').classList.toggle('delmode',on);$('#lDel').setAttribute('aria-pressed',on)}
+function toggleDeleteMode(){
+  const on=!$('#layersPanel').classList.contains('delmode');
+  if(on&&!LAYERS.some(l=>l.user)){lmsg('Aucune couche ajoutée à supprimer. Les couches de base se masquent en les décochant.');return}
+  setDeleteMode(on);lmsg(on?'Cliquez sur ✕ à côté de la couche à supprimer.':'');
+}
+async function removeUserLayer(id){
+  const i=LAYERS.findIndex(l=>l.id===id&&l.user);if(i<0)return;
+  const l=LAYERS[i];LAYERS.splice(i,1);layerOff.delete(id);
+  const el=document.getElementById('ul-'+id);if(el)el.remove();
+  rebuildLayerStyle();renderLayerRows();applyLayers();
+  let note='';
+  if(l.saved){try{await IDB.tx('readwrite',s=>s.delete(id))}catch(e){note=' Suppression du stockage impossible.'}}
+  lmsg(`Couche « ${l.label} » supprimée.${note}`);
+  if(!LAYERS.some(x=>x.user))setDeleteMode(false);
+}
+
+/* ---------- Vue, zoom, déplacement ---------- */
+function ratio(){return (svg.clientWidth||1)/(svg.clientHeight||1)}
+const FULLBOX={x0:X(-17.95),x1:X(-7.45),y0:Y(12.95),y1:Y(7.0)};
+function fullView(){return viewFor(FULLBOX,1.06)}
+function setView(v){
+  view=v;
+  svg.setAttribute('viewBox',`${v.x} ${v.y} ${v.w} ${v.h}`);
+  const u=v.w/W;svg.style.setProperty('--u',u);
+  svg.classList.toggle('zoomed',u<.55);
+  svg.style.setProperty('--vw',(u<.2?3.2:u<.4?2.4:1.6)+'px');
+  svg.querySelectorAll('.dot').forEach(d=>d.setAttribute('r',(3.2*u).toFixed(2)));
+}
+function flyTo(t){
+  cancelAnimationFrame(anim);
+  if(reduce){setView(t);return}
+  const s={...view},t0=performance.now();
+  const step=now=>{
+    const p=Math.min(1,(now-t0)/650),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+    setView({x:s.x+(t.x-s.x)*e,y:s.y+(t.y-s.y)*e,w:s.w+(t.w-s.w)*e,h:s.h+(t.h-s.h)*e});
+    if(p<1)anim=requestAnimationFrame(step);
+  };
+  anim=requestAnimationFrame(step);
+}
+function viewFor(box,pad){
+  const r=ratio(),bw=box.x1-box.x0,bh=box.y1-box.y0,k=pad||2.2;
+  const w=Math.max(bw*k,bh*k*r,50),h=w/r;
+  return{x:(box.x0+box.x1)/2-w/2,y:(box.y0+box.y1)/2-h/2,w,h};
+}
+function zoomBy(f,cx,cy){
+  const w=Math.min(Math.max(view.w*f,40),W*1.6),k=w/view.w;
+  const px=cx??view.x+view.w/2,py=cy??view.y+view.h/2;
+  cancelAnimationFrame(anim);
+  setView({x:px-(px-view.x)*k,y:py-(py-view.y)*k,w,h:view.h*k});
+}
+function toMap(ev){const b=svg.getBoundingClientRect(),k=view.w/b.width;return{x:view.x+(ev.clientX-b.left)*k,y:view.y+(ev.clientY-b.top)*k}}
+svg.addEventListener('wheel',e=>{e.preventDefault();const m=toMap(e);zoomBy(e.deltaY>0?1.18:1/1.18,m.x,m.y)},{passive:false});
+let drag=null,moved=false;
+svg.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,v:{...view}};moved=false;svg.setPointerCapture(e.pointerId)});
+svg.addEventListener('pointermove',e=>{
+  if(drag){
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+    if(Math.abs(dx)+Math.abs(dy)>4){moved=true;svg.classList.add('drag');hideTip()}
+    if(moved){cancelAnimationFrame(anim);const k=drag.v.w/svg.clientWidth;setView({...drag.v,x:drag.v.x-dx*k,y:drag.v.y-dy*k})}
+    return;
+  }
+  const g=e.target.closest('.ap');
+  if(!g){hideTip();return}
+  const p=byId[g.dataset.id],b=svg.parentElement.getBoundingClientRect();
+  tip.hidden=false;
+  tip.innerHTML=`<b>${esc(p.name)}</b>${fmt(p.ha)} ha · ${esc(p.regions.join(', '))}`;
+  const tx=Math.min(e.clientX-b.left+14,b.width-tip.offsetWidth-8);
+  tip.style.left=Math.max(8,tx)+'px';tip.style.top=(e.clientY-b.top+14)+'px';
+});
+svg.addEventListener('pointerup',e=>{
+  svg.classList.remove('drag');
+  if(drag&&!moved){
+    const el=document.elementFromPoint(e.clientX,e.clientY),g=el&&el.closest('.ap');
+    if(g)select(g.dataset.id,true);else if(state.sel)select(null,true);
+  }
+  drag=null;
+});
+svg.addEventListener('pointerleave',hideTip);
+svg.addEventListener('keydown',e=>{const g=e.target.closest('.ap');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(g.dataset.id,true)}});
+function hideTip(){tip.hidden=true}
+$('#zin').onclick=()=>zoomBy(1/1.5);
+$('#zout').onclick=()=>zoomBy(1.5);
+$('#zreset').onclick=()=>{state.region='all';state.pref='all';$('#regionSel').value='all';fillPrefSel();fillApSel();select(null,true)};
+
+/* ---------- Filtres ---------- */
+function visible(){
+  return PA.filter(p=>(state.region==='all'||p.regions.includes(state.region))&&(state.pref==='all'||p.prefs.includes(state.pref)));
+}
+function prefList(){
+  return PREFS.filter(p=>p.region&&(state.region==='all'||p.region===state.region)).map(p=>p.name).sort((a,b)=>a.localeCompare(b,'fr'));
+}
+function fillPrefSel(){
+  const l=prefList();
+  const el=$('#prefSel');
+  el.innerHTML='<option value="all">Liste préfectures</option>'+l.map(n=>`<option>${esc(n)}</option>`).join('');
+  if(!l.includes(state.pref))state.pref='all';
+  el.value=state.pref;
+}
+function fillApSel(){
+  const v=visible(),opt=a=>a.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  const el=$('#apSel');
+  el.innerHTML='<option value="">Liste aires protégées</option>'
+   +`<optgroup label="Aires terrestres">${opt(v.filter(p=>p.kind==='terrestre'))}</optgroup>`
+   +`<optgroup label="Terre et mer">${opt(v.filter(p=>p.kind==='mixte'))}</optgroup>`
+   +`<optgroup label="Aires marines">${opt(v.filter(p=>p.kind==='marin'))}</optgroup>`;
+  el.value=state.sel||'';
+}
+$('#regionSel').onchange=e=>{
+  state.region=e.target.value;state.pref='all';
+  fillPrefSel();
+  if(state.sel&&!visible().some(p=>p.id===state.sel))state.sel=null;
+  fillApSel();select(state.sel,true);
+};
+$('#prefSel').onchange=e=>{
+  state.pref=e.target.value;
+  if(state.sel&&!visible().some(p=>p.id===state.sel))state.sel=null;
+  fillApSel();select(state.sel,true);
+};
+$('#apSel').onchange=e=>select(e.target.value||null,true);
+
+function select(id,fly){
+  state.sel=id;$('#apSel').value=id||'';
+  const vis=new Set(visible().map(p=>p.id)),filtered=state.region!=='all'||state.pref!=='all';
+  svg.querySelectorAll('.ap').forEach(g=>{
+    g.classList.toggle('sel',g.dataset.id===id);
+    g.classList.toggle('dim',id?g.dataset.id!==id:(filtered&&!vis.has(g.dataset.id)));
+  });
+  svg.querySelectorAll('.aplbl').forEach(t=>t.classList.toggle('show',t.dataset.id===id));
+  svg.querySelectorAll('.pf').forEach(el=>{
+    const p=PREFS[+el.dataset.i];
+    el.classList.toggle('cur',state.pref!=='all'&&p.name===state.pref);
+    el.classList.toggle('on',state.region!=='all'&&p.region===state.region);
+  });
+  if(fly){
+    if(id)flyTo(viewFor(byId[id].box,2.4));
+    else if(state.pref!=='all'){const p=PREFS.find(q=>q.name===state.pref);flyTo(viewFor(p.box,1.5))}
+    else if(state.region!=='all'){flyTo(viewFor(mergeBox(PREFS.filter(p=>p.region===state.region).map(p=>p.box)),1.3))}
+    else flyTo(fullView());
+  }
+  renderPanel();
+}
+
+/* ---------- Indicateurs nationaux ---------- */
+function renderKpis(){
+  $('#kLand').innerHTML=`${fmt(SUM.terrestre_ha)}<small>ha</small>`;$('#kLandP').textContent=pc(SUM.terrestre_ha/GN_HA*100);
+  $('#kSea').innerHTML=`${fmt(SUM.marine_ha)}<small>ha</small>`;$('#kSeaP').textContent=pc(SUM.marine_ha/SUM.zm_ha*100);
+  $('#kReg').textContent=SUM.regions;$('#kCom').textContent=fmt(SUM.communes);
+  $('#kPref').textContent=SUM.prefectures;$('#kVil').textContent=fmt(SUM.villages);
+}
+
+/* ---------- Panneau ---------- */
+function donut(parts,center,sub){
+  let cum=0;
+  const rings=parts.map(q=>{
+    const d=`<circle cx="21" cy="21" r="15.915" stroke="${q.color}" stroke-dasharray="${q.pct.toFixed(3)} ${(100-q.pct).toFixed(3)}" stroke-dashoffset="${(25-cum).toFixed(3)}"/>`;
+    cum+=q.pct;return d;
+  }).join('');
+  return `<svg class="donut" viewBox="0 0 42 42" role="img" aria-label="Répartition du zonage">${rings}<text x="21" y="22">${center}</text><text class="s" x="21" y="26.4">${sub}</text></svg>`;
+}
+function keys(parts){
+  return `<div class="keys">${parts.map(q=>`<div><span class="sw"><i style="background:${q.color}"></i></span><span>${q.label}</span><em>${pc(q.pct,1)}</em><small>${fmt(q.ha)} ha</small></div>`).join('')}</div>`;
+}
+function zoneParts(list,marinOnly){
+  const tot=list.reduce((a,z)=>a+z.ha,0)||1;
+  return ZONES.map(([k,l])=>{const z=list.find(q=>q.k===k);const ha=z?z.ha:0;return{label:l,color:zcol(k,marinOnly),ha,pct:ha/tot*100}}).filter(q=>q.ha>0);
+}
+function statTile(label,val,sub,m){return `<div class="stat"><span>${label}</span><b>${val}</b>${sub?`<em class="${m?'m':''}">${sub}</em>`:''}</div>`}
+const RTYPE={'Routes principales':{col:'var(--rdp)',w:3,one:'Principale'},'Routes secondaires':{col:'var(--rds)',w:2.5,one:'Secondaire'}};
+const km1=n=>n.toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1});
+function roadsSection(p){
+  const rr=p.routes||[];
+  if(!rr.length)return `<h3>Routes qui traversent l’aire</h3><p class="empty">${p.kind==='marin'?'Aire marine : aucune route.':'Aucune route de la couche ne traverse cette aire.'}</p>`;
+  const tot={};rr.forEach(r=>tot[r[1]]=(tot[r[1]]||0)+r[2]);
+  const all=Object.values(tot).reduce((a,b)=>a+b,0);
+  const sw=t=>{const y=RTYPE[t]||RTYPE['Routes secondaires'];return `<i class="lgl" style="border-top:${y.w}px solid ${y.col}"></i>`};
+  return `<h3>Routes qui traversent l’aire</h3>
+    <div class="rdsum">${Object.keys(tot).map(t=>`<div>${sw(t)}<span>${esc(t)}</span><b>${km1(tot[t])} km</b></div>`).join('')}
+      ${Object.keys(tot).length>1?`<div class="tot"><span></span><span>Total</span><b>${km1(all)} km</b></div>`:''}</div>
+    <div class="rdlist">${rr.map(r=>`<div>${sw(r[1])}<span>${esc(r[0]||'Sans nom')}</span><small>${esc((RTYPE[r[1]]||{}).one||r[1])}</small><output>${km1(r[2])} km</output></div>`).join('')}</div>`;
+}
+function renderPanel(){
+  const el=$('#panel');
+  if(!PA.length)return;
+  const p=state.sel&&byId[state.sel];
+  if(!p){
+    const v=visible(),tot=v.reduce((a,q)=>a+q.ha,0)||1;
+    const agg={};v.forEach(q=>q.zones.forEach(z=>agg[z.k]=(agg[z.k]||0)+z.ha));
+    const parts=zoneParts(Object.entries(agg).map(([k,ha])=>({k,ha})));
+    const max=Math.max(...v.map(q=>q.ha),1);
+    const scope=state.pref!=='all'?'Préfecture de '+esc(state.pref):state.region!=='all'?'Région de '+esc(state.region):'GUINEE:';
+    el.innerHTML=`<h2></h2>
+      <p class="meta">${scope} · ${v.length} aire${v.length>1?'s':''} protégée${v.length>1?'s':''}. Choisissez une aire sur la carte, dans le classement ou dans la liste déroulante.</p>
+      <h3>Proportion zonage</h3>
+      <div class="donutrow">${donut(parts,compact(tot),'hectares')}${keys(parts)}</div>
+      <h3>Classement par superficie</h3>
+      <div class="rank">${[...v].sort((a,b)=>b.ha-a.ha).map(q=>`<button data-pick="${q.id}" class="${q.kind==='marin'?'m':''}"><b>${esc(q.name)}</b><span>${fmt(q.ha)} ha</span><i style="--w:${(q.ha/max*100).toFixed(1)}%"></i></button>`).join('')||'<p class="empty">Aucune aire protégée dans cette sélection.</p>'}</div>`;
+    return;
+  }
+  const rank=[...PA].sort((a,b)=>b.ha-a.ha).findIndex(q=>q.id===p.id)+1;
+  const mar=p.kind==='marin';
+  const parts=zoneParts(p.zones,mar);
+  const tiles=[statTile('Superficie totale',`${fmt(p.ha)} <small>ha</small>`,`${rank}${rank===1?'re':'e'} sur ${PA.length} par superficie`)];
+  if(p.ha_land)tiles.push(statTile('Partie terrestre',`${fmt(p.ha_land)} <small>ha</small>`,pc(p.share_land)+' du territoire (GN)'));
+  if(p.ha_sea)tiles.push(statTile('Partie marine',`${fmt(p.ha_sea)} <small>ha</small>`,pc(p.share_sea)+' de la zone marine (ZM)',true));
+  tiles.push(statTile('Communes',p.communes,''),statTile('Villages',fmt(p.villages),''),statTile('Préfectures',p.prefs.length,''));
+  tiles.push(statTile('Population estimée',`≈ ${fmt(p.pop)}`,'RGPH-4 2025, pondération par la surface'));
+  const split=p.ha_land&&p.ha_sea?`<h3>Répartition terre / mer</h3>
+    <div class="split" role="img" aria-label="Part terrestre et marine"><i style="width:${p.ha_land/p.ha*100}%;background:var(--tampon)"></i><i style="width:${p.ha_sea/p.ha*100}%;background:var(--m-tampon)"></i></div>
+    <div class="splitkeys"><span>Terre ${pc(p.ha_land/p.ha*100,1)}</span><span>Mer ${pc(p.ha_sea/p.ha*100,1)}</span></div>`:'';
+  const vmax=Math.max(...p.vtop.map(v=>v[1]),1);
+  const vil=p.vtop.length?`<h3>Villages par préfecture dans l’aire</h3>
+    <div class="bars">${p.vtop.map(v=>`<div class="bar ${mar?'m':''}"><span>${esc(v[0])}</span><div class="tr"><div class="fl" style="width:${(v[1]/vmax*100).toFixed(1)}%"></div></div><output>${fmt(v[1])}</output></div>`).join('')}</div>`
+    :`<h3>Villages</h3><p class="empty">Aucun village recensé dans cette aire.</p>`;
+  el.innerHTML=`<button class="back" data-pick="">← Vue d’ensemble</button>
+    <span class="pill ${p.kind==='marin'?'m':'t'}">${KIND[p.kind]}</span>
+    <h2>${esc(p.name)}</h2>
+    <p class="meta">Région${p.regions.length>1?'s':''} : ${esc(p.regions.join(', '))}<br>Préfecture${p.prefs.length>1?'s':''} : ${esc(p.prefs.join(', '))}</p>
+    <div class="stats">${tiles.join('')}</div>
+    <h3>Proportion zonage</h3>
+    <div class="donutrow">${donut(parts,compact(p.ha),'hectares')}${keys(parts)}</div>
+    ${split}${vil}${roadsSection(p)}`;
+}
+$('#panel').addEventListener('click',e=>{
+  const b=e.target.closest('[data-pick]');if(!b)return;
+  const id=b.dataset.pick||null;
+  if(id&&!visible().some(p=>p.id===id)){state.region='all';state.pref='all';$('#regionSel').value='all';fillPrefSel();fillApSel()}
+  select(id,true);
+});
+addEventListener('resize',()=>{if(PA.length&&!state.sel&&state.region==='all'&&state.pref==='all')setView(fullView())});
+})();
+</script>
+</body>
+</html>
